@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpamShield — Inbox</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --primary: #1a73e8;
+  --primary-dark: #1557b0;
+  --bg: #f6f8fc;
+  --surface: #ffffff;
+  --border: #e0e0e0;
+  --border-light: #f1f3f4;
+  --text: #202124;
+  --text-secondary: #5f6368;
+  --text-hint: #9aa0a6;
+  --red: #d93025;
+  --orange: #f29900;
+  --green: #188038;
+  --purple: #9334e6;
+  --yellow: #f9ab00;
+  --sidebar-w: 256px;
+  --header-h: 64px;
+  --spam-bg: #fce8e6;
+  --spam-border: #f28b82;
+  --clean-bg: #e6f4ea;
+  --clean-border: #81c995;
+  --critical-bg: #fce8e6;
+  --high-bg: #fef7e0;
+  --medium-bg: #e8f0fe;
+  --low-bg: #e6f4ea;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Roboto', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── TOP BAR ── */
+.topbar {
+  height: var(--header-h);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 8px;
+  flex-shrink: 0;
+  z-index: 100;
+  box-shadow: 0 1px 3px rgba(0,0,0,.08);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  padding: 0 8px;
+  flex-shrink: 0;
+}
+.logo-icon {
+  width: 40px; height: 40px;
+  background: linear-gradient(135deg, #1a73e8, #1557b0);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 2px 8px rgba(26,115,232,.35);
+}
+.logo-text {
+  font-family: 'Google Sans', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.5px;
+}
+.logo-text span { color: var(--primary); }
+.search-bar {
+  flex: 1;
+  max-width: 720px;
+  margin: 0 auto;
+  position: relative;
+}
+.search-bar input {
+  width: 100%;
+  height: 46px;
+  background: #f1f3f4;
+  border: none;
+  border-radius: 24px;
+  padding: 0 20px 0 48px;
+  font-size: 16px;
+  font-family: 'Roboto', sans-serif;
+  color: var(--text);
+  outline: none;
+  transition: all .2s;
+}
+.search-bar input:focus {
+  background: var(--surface);
+  box-shadow: 0 1px 6px rgba(0,0,0,.15);
+}
+.search-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  font-size: 18px;
+}
+.topbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.live-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #e6f4ea;
+  border: 1px solid #81c995;
+  border-radius: 20px;
+  padding: 5px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--green);
+}
+.live-dot {
+  width: 7px; height: 7px;
+  background: var(--green);
+  border-radius: 50%;
+  animation: pulse 1.8s ease infinite;
+}
+@keyframes pulse {
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:.5;transform:scale(.8)}
+}
+.nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 20px;
+  border: none;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: 'Google Sans', sans-serif;
+  cursor: pointer;
+  transition: all .15s;
+  text-decoration: none;
+}
+.nav-btn.primary {
+  background: var(--primary);
+  color: #fff;
+}
+.nav-btn.primary:hover { background: var(--primary-dark); box-shadow: 0 2px 8px rgba(26,115,232,.4); }
+.nav-btn.ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+.nav-btn.ghost:hover { background: var(--border-light); }
+
+/* ── LAYOUT ── */
+.layout {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ── SIDEBAR ── */
+.sidebar {
+  width: var(--sidebar-w);
+  background: var(--bg);
+  padding: 8px 0;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.sidebar::-webkit-scrollbar { width: 0; }
+.compose-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 16px 16px;
+  padding: 16px 24px;
+  background: var(--surface);
+  border: none;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 500;
+  font-family: 'Google Sans', sans-serif;
+  color: var(--text);
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,.12), 0 4px 12px rgba(0,0,0,.06);
+  transition: all .2s;
+  width: calc(100% - 32px);
+}
+.compose-btn:hover { box-shadow: 0 2px 8px rgba(0,0,0,.2); transform: translateY(-1px); }
+.compose-icon { font-size: 20px; }
+
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px 8px 24px;
+  border-radius: 0 24px 24px 0;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  transition: background .15s;
+  margin-right: 16px;
+  position: relative;
+}
+.sidebar-item:hover { background: #e8eaed; }
+.sidebar-item.active {
+  background: #d3e3fd;
+  color: var(--primary);
+  font-weight: 700;
+}
+.sidebar-item .si-icon { font-size: 18px; width: 20px; text-align: center; }
+.sidebar-item .si-label { flex: 1; }
+.sidebar-item .si-count {
+  background: var(--text);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 10px;
+  min-width: 20px;
+  text-align: center;
+}
+.sidebar-item.active .si-count { background: var(--primary); }
+.sidebar-item .si-count.spam { background: var(--red); }
+
+.sidebar-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 8px 16px;
+}
+.sidebar-section {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .8px;
+  color: var(--text-hint);
+  text-transform: uppercase;
+  padding: 8px 24px 4px;
+}
+
+/* Stats in sidebar */
+.stat-mini {
+  margin: 4px 16px;
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.06);
+}
+.stat-mini-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.stat-mini-label { font-size: 12px; color: var(--text-secondary); font-weight: 500; }
+.stat-mini-value { font-size: 18px; font-weight: 700; font-family: 'Google Sans', sans-serif; }
+.stat-mini-value.blue { color: var(--primary); }
+.stat-mini-value.red { color: var(--red); }
+.stat-mini-value.green { color: var(--green); }
+.bar-track { height: 4px; background: #e8eaed; border-radius: 2px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 2px; transition: width .5s; }
+.bar-fill.spam { background: linear-gradient(90deg, var(--red), var(--orange)); }
+.bar-fill.legit { background: linear-gradient(90deg, var(--green), #34a853); }
+
+/* ML accuracy */
+.ml-badge {
+  margin: 4px 16px 8px;
+  background: linear-gradient(135deg, #e8f0fe, #d2e3fc);
+  border: 1px solid #a8c7fa;
+  border-radius: 12px;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ml-badge-icon { font-size: 20px; }
+.ml-badge-info { flex: 1; }
+.ml-badge-label { font-size: 10px; font-weight: 700; letter-spacing: .5px; color: var(--primary); text-transform: uppercase; }
+.ml-badge-value { font-size: 20px; font-weight: 700; color: var(--primary); font-family: 'Google Sans', sans-serif; }
+
+/* ── EMAIL PANEL ── */
+.email-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+  min-width: 0;
+}
+.email-panel-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.filter-chip {
+  padding: 6px 16px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .15s;
+  color: var(--text-secondary);
+  font-family: 'Google Sans', sans-serif;
+}
+.filter-chip:hover { background: #e8eaed; }
+.filter-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(26,115,232,.3);
+}
+.filter-sep { flex: 1; }
+.email-count-label { font-size: 12px; color: var(--text-hint); padding: 0 8px; }
+
+/* Email List */
+.email-list {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: 16px;
+  margin: 8px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+.email-list::-webkit-scrollbar { width: 6px; }
+.email-list::-webkit-scrollbar-thumb { background: #dadce0; border-radius: 3px; }
+
+.email-row {
+  display: flex;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-light);
+  cursor: pointer;
+  transition: background .1s;
+  gap: 12px;
+  min-height: 56px;
+  position: relative;
+}
+.email-row:hover { background: #f6f8fc; box-shadow: inset 1px 0 0 #dadce0, inset -1px 0 0 #dadce0; }
+.email-row.selected { background: #e8f0fe; }
+.email-row.unread { font-weight: 700; }
+.email-row.unread .er-sender,
+.email-row.unread .er-subject { font-weight: 700; color: var(--text); }
+.email-row.is-spam { border-left: 3px solid var(--red); }
+.email-row.is-clean { border-left: 3px solid var(--green); }
+
+.er-star {
+  font-size: 18px;
+  cursor: pointer;
+  color: #dadce0;
+  transition: color .15s;
+  flex-shrink: 0;
+}
+.er-star:hover { color: var(--yellow); }
+.er-star.starred { color: var(--yellow); }
+
+.er-avatar {
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+  font-family: 'Google Sans', sans-serif;
+}
+
+.er-main { flex: 1; min-width: 0; }
+.er-top { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; }
+.er-sender { font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+.er-subject { font-size: 14px; color: var(--text); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+.er-preview { font-size: 13px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+
+.er-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.er-time { font-size: 12px; color: var(--text-hint); white-space: nowrap; font-weight: 400; }
+.er-badges { display: flex; gap: 4px; }
+
+.threat-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 10px;
+  letter-spacing: .3px;
+  font-family: 'Google Sans', sans-serif;
+}
+.threat-CRITICAL { background: #fce8e6; color: #c5221f; border: 1px solid #f28b82; }
+.threat-HIGH     { background: #fef7e0; color: #e37400; border: 1px solid #fdd663; }
+.threat-MEDIUM   { background: #e8f0fe; color: #1967d2; border: 1px solid #a8c7fa; }
+.threat-LOW      { background: #e6f4ea; color: #137333; border: 1px solid #81c995; }
+.threat-NONE     { background: #f1f3f4; color: #5f6368; border: 1px solid #dadce0; }
+
+.score-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-family: 'Google Sans', sans-serif;
+}
+.score-spam { background: #fce8e6; color: var(--red); }
+.score-clean { background: #e6f4ea; color: var(--green); }
+
+/* Empty state */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 12px;
+  color: var(--text-secondary);
+  padding: 40px;
+}
+.empty-icon { font-size: 64px; opacity: .4; }
+.empty-title { font-size: 20px; font-weight: 500; font-family: 'Google Sans', sans-serif; color: var(--text); }
+.empty-sub { font-size: 14px; text-align: center; max-width: 320px; }
+
+/* ── DETAIL PANEL ── */
+.detail-panel {
+  width: 480px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.detail-header {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.detail-subject {
+  font-size: 22px;
+  font-weight: 400;
+  font-family: 'Google Sans', sans-serif;
+  color: var(--text);
+  margin-bottom: 8px;
+  line-height: 1.3;
+}
+.detail-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.detail-sender { font-size: 14px; color: var(--text-secondary); }
+.detail-time { font-size: 12px; color: var(--text-hint); margin-left: auto; }
+.detail-actions {
+  display: flex;
+  gap: 8px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.action-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .15s;
+  font-family: 'Google Sans', sans-serif;
+}
+.action-btn:hover { background: var(--border-light); }
+.action-btn.danger { color: var(--red); border-color: #f28b82; }
+.action-btn.danger:hover { background: #fce8e6; }
+
+.detail-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0;
+}
+.detail-body::-webkit-scrollbar { width: 6px; }
+.detail-body::-webkit-scrollbar-thumb { background: #dadce0; border-radius: 3px; }
+
+.email-body-text {
+  padding: 20px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  border-bottom: 1px solid var(--border);
+}
+
+/* AI Analysis section */
+.analysis-section {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.analysis-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .8px;
+  text-transform: uppercase;
+  color: var(--text-hint);
+  margin-bottom: 12px;
+}
+
+.verdict-banner {
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.verdict-banner.spam { background: var(--spam-bg); border: 1px solid var(--spam-border); }
+.verdict-banner.clean { background: var(--clean-bg); border: 1px solid var(--clean-border); }
+.verdict-icon { font-size: 28px; }
+.verdict-info { flex: 1; }
+.verdict-label { font-size: 13px; font-weight: 700; font-family: 'Google Sans', sans-serif; }
+.verdict-label.spam { color: var(--red); }
+.verdict-label.clean { color: var(--green); }
+.verdict-confidence { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.verdict-score {
+  font-size: 28px;
+  font-weight: 700;
+  font-family: 'Google Sans', sans-serif;
+}
+.verdict-score.spam { color: var(--red); }
+.verdict-score.clean { color: var(--green); }
+
+/* Layer bars */
+.layer-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.layer-row { display: flex; align-items: center; gap: 8px; }
+.layer-name { font-size: 12px; color: var(--text-secondary); width: 90px; flex-shrink: 0; font-weight: 500; }
+.layer-track { flex: 1; height: 6px; background: #e8eaed; border-radius: 3px; overflow: hidden; }
+.layer-fill { height: 100%; border-radius: 3px; transition: width .6s ease; }
+.layer-pct { font-size: 11px; color: var(--text-hint); width: 32px; text-align: right; font-family: monospace; }
+
+/* Red flags */
+.red-flags { display: flex; flex-direction: column; gap: 6px; }
+.flag-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fce8e6;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 12px;
+  color: #c5221f;
+  font-weight: 500;
+}
+.flag-row .flag-icon { font-size: 14px; flex-shrink: 0; }
+
+/* Detail empty */
+.detail-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  gap: 12px;
+  color: var(--text-secondary);
+  padding: 40px;
+}
+
+/* Notification toast */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: #323232;
+  color: #fff;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0;
+  transition: all .3s;
+  z-index: 9999;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* Scan flash */
+.scan-flash {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--primary), #34a853, var(--primary));
+  background-size: 200%;
+  opacity: 0;
+  transition: opacity .3s;
+  z-index: 9998;
+}
+.scan-flash.active {
+  opacity: 1;
+  animation: scanslide .6s ease forwards;
+}
+@keyframes scanslide {
+  0%{opacity:1;background-position:0%}
+  100%{opacity:0;background-position:100%}
+}
+</style>
+</head>
+<body>
+
+<div class="scan-flash" id="scanFlash"></div>
+<div class="toast" id="toast"></div>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <a href="/" class="logo">
+    <div class="logo-icon">🛡️</div>
+    <span class="logo-text">Spam<span>Shield</span></span>
+  </a>
+  <div class="search-bar">
+    <span class="search-icon">🔍</span>
+    <input type="text" id="searchInput" placeholder="Search emails..." oninput="handleSearch()">
+  </div>
+  <div class="topbar-right">
+    <div class="live-badge"><div class="live-dot"></div> LIVE</div>
+    <a href="/shield" class="nav-btn primary">🛡️ Threat Dashboard</a>
+    <a href="/simulator" class="nav-btn ghost">📡 Simulator</a>
+  </div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <button class="compose-btn" onclick="showToast('Use the Simulator to send test emails')">
+      <span class="compose-icon">✏️</span> Compose
+    </button>
+
+    <div class="sidebar-item active" onclick="setFilter('all', this)">
+      <span class="si-icon">📥</span>
+      <span class="si-label">Inbox</span>
+      <span class="si-count" id="totalCount">0</span>
+    </div>
+    <div class="sidebar-item" onclick="setFilter('spam', this)">
+      <span class="si-icon">🚫</span>
+      <span class="si-label">Spam</span>
+      <span class="si-count spam" id="spamCount">0</span>
+    </div>
+    <div class="sidebar-item" onclick="setFilter('clean', this)">
+      <span class="si-icon">✅</span>
+      <span class="si-label">Clean</span>
+      <span class="si-count" id="cleanCount">0</span>
+    </div>
+    <div class="sidebar-item" onclick="setFilter('starred', this)">
+      <span class="si-icon">⭐</span>
+      <span class="si-label">Starred</span>
+    </div>
+
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-section">Stats</div>
+
+    <div class="stat-mini">
+      <div class="stat-mini-row">
+        <span class="stat-mini-label">Total Analysed</span>
+        <span class="stat-mini-value blue" id="statTotal">0</span>
+      </div>
+      <div class="stat-mini-row">
+        <span class="stat-mini-label">Spam Blocked</span>
+        <span class="stat-mini-value red" id="statSpam">0</span>
+      </div>
+      <div class="bar-track" style="margin-bottom:6px">
+        <div class="bar-fill spam" id="pbSpam" style="width:0%"></div>
+      </div>
+      <div class="stat-mini-row">
+        <span class="stat-mini-label">Legitimate</span>
+        <span class="stat-mini-value green" id="statLegit">0</span>
+      </div>
+      <div class="bar-track">
+        <div class="bar-fill legit" id="pbLegit" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="ml-badge">
+      <span class="ml-badge-icon">🧠</span>
+      <div class="ml-badge-info">
+        <div class="ml-badge-label">ML Accuracy</div>
+        <div class="ml-badge-value" id="mlAccuracy">—</div>
+      </div>
+    </div>
+
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-section">Threat Levels</div>
+    <div class="sidebar-item" onclick="setThreatFilter('CRITICAL', this)">
+      <span class="si-icon">🔴</span><span class="si-label">Critical</span>
+      <span class="si-count spam" id="tc_CRITICAL">0</span>
+    </div>
+    <div class="sidebar-item" onclick="setThreatFilter('HIGH', this)">
+      <span class="si-icon">🟠</span><span class="si-label">High</span>
+      <span class="si-count" style="background:#e37400" id="tc_HIGH">0</span>
+    </div>
+    <div class="sidebar-item" onclick="setThreatFilter('MEDIUM', this)">
+      <span class="si-icon">🟡</span><span class="si-label">Medium</span>
+      <span class="si-count" style="background:#1967d2" id="tc_MEDIUM">0</span>
+    </div>
+    <div class="sidebar-item" onclick="setThreatFilter('LOW', this)">
+      <span class="si-icon">🟢</span><span class="si-label">Low</span>
+      <span class="si-count" style="background:#137333" id="tc_LOW">0</span>
+    </div>
+
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-item" onclick="clearAll()">
+      <span class="si-icon">🗑️</span><span class="si-label" style="color:#d93025">Clear All</span>
+    </div>
+  </div>
+
+  <!-- EMAIL PANEL -->
+  <div class="email-panel">
+    <div class="email-panel-toolbar">
+      <button class="filter-chip active" onclick="setFilter('all',this)" id="chip_all">All</button>
+      <button class="filter-chip" onclick="setFilter('spam',this)" id="chip_spam">🚫 Spam</button>
+      <button class="filter-chip" onclick="setFilter('clean',this)" id="chip_clean">✅ Clean</button>
+      <div class="filter-sep"></div>
+      <span class="email-count-label" id="emailCountLabel">0 emails</span>
+    </div>
+    <div class="email-list" id="emailList">
+      <div class="empty-state">
+        <div class="empty-icon">📭</div>
+        <div class="empty-title">Your inbox is empty</div>
+        <div class="empty-sub">Open the Simulator to send test emails and watch SpamShield AI analyse them in real time.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DETAIL PANEL -->
+  <div class="detail-panel" id="detailPanel">
+    <div class="detail-empty">
+      <div class="empty-icon">🔍</div>
+      <div class="empty-title">Select an email</div>
+      <div class="empty-sub">Click any email to see the full content and AI threat analysis.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const socket = io();
+let emails = [];
+let currentFilter = 'all';
+let currentThreat = null;
+let selectedId = null;
+let searchQuery = '';
+
+const LAYER_COLORS = {
+  naive_bayes: '#1a73e8',
+  lexical: '#d93025',
+  heuristic: '#f29900',
+  entropy: '#9334e6',
+  structural: '#00897b',
+  sender: '#e8710a',
+};
+
+const AVATAR_COLORS = ['#1a73e8','#d93025','#188038','#9334e6','#e8710a','#00897b','#1e88e5','#d81b60'];
+
+function avatarColor(str) {
+  let h = 0;
+  for (let c of str) h = (h * 31 + c.charCodeAt(0)) & 0xffffffff;
+  return AVATAR_COLORS[Math.abs(h) % AVATAR_COLORS.length];
+}
+
+socket.on('new_email', (email) => {
+  emails.unshift(email);
+  renderList();
+  flashScan();
+  if (!selectedId) showDetail(email);
+  showToast(`📨 New email: ${email.is_spam ? '🚫 Blocked' : '✅ Clean'} — ${email.sender.substring(0, 30)}`);
+});
+socket.on('stats_update', updateStats);
+socket.on('inbox_cleared', () => { emails = []; selectedId = null; renderList(); renderEmpty(); });
+socket.on('email_deleted', ({id}) => { emails = emails.filter(e => e.id !== id); renderList(); if (selectedId === id) renderEmpty(); });
+
+function flashScan() {
+  const el = document.getElementById('scanFlash');
+  el.classList.remove('active'); void el.offsetWidth; el.classList.add('active');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function setFilter(f, btn) {
+  currentFilter = f; currentThreat = null;
+  document.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('active'));
+  if (btn.classList.contains('filter-chip')) btn.classList.add('active');
+  document.querySelectorAll('.sidebar-item').forEach(s => s.classList.remove('active'));
+  if (btn.classList.contains('sidebar-item')) btn.classList.add('active');
+  renderList();
+}
+
+function setThreatFilter(level, btn) {
+  currentFilter = 'all'; currentThreat = level;
+  document.querySelectorAll('.sidebar-item').forEach(s => s.classList.remove('active'));
+  btn.classList.add('active');
+  renderList();
+}
+
+function handleSearch() {
+  searchQuery = document.getElementById('searchInput').value.toLowerCase();
+  renderList();
+}
+
+function getFiltered() {
+  let list = emails;
+  if (currentFilter === 'spam') list = list.filter(e => e.is_spam);
+  else if (currentFilter === 'clean') list = list.filter(e => !e.is_spam);
+  else if (currentFilter === 'starred') list = list.filter(e => e.is_starred);
+  if (currentThreat) list = list.filter(e => e.threat_level === currentThreat);
+  if (searchQuery) list = list.filter(e =>
+    e.sender.toLowerCase().includes(searchQuery) ||
+    e.subject.toLowerCase().includes(searchQuery) ||
+    e.body.toLowerCase().includes(searchQuery)
+  );
+  return list;
+}
+
+function renderList() {
+  const list = document.getElementById('emailList');
+  const filtered = getFiltered();
+  document.getElementById('emailCountLabel').textContent = `${filtered.length} email${filtered.length !== 1 ? 's' : ''}`;
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">📭</div>
+      <div class="empty-title">${emails.length === 0 ? 'Inbox is empty' : 'No emails match'}</div>
+      <div class="empty-sub">${emails.length === 0 ? 'Open the Simulator to send emails' : 'Try a different filter'}</div>
+    </div>`; return;
+  }
+
+  list.innerHTML = filtered.map(e => {
+    const isSpam = e.is_spam;
+    const score = e.spam_score || e.analysis?.spam_score || 0;
+    const threat = e.threat_level || e.analysis?.threat_level || 'NONE';
+    const category = e.category || e.analysis?.category || 'legitimate';
+    const sender = e.sender || '';
+    const initial = sender[0]?.toUpperCase() || '?';
+    const color = avatarColor(sender);
+    const isUnread = !e.is_read;
+    const isSelected = e.id === selectedId;
+    const ts = (e.timestamp || '').split(' ')[1]?.substring(0,5) || e.timestamp || '';
+
+    return `<div class="email-row ${isSpam?'is-spam':'is-clean'} ${isUnread?'unread':''} ${isSelected?'selected':''}"
+      onclick="selectEmail(${e.id})">
+      <span class="er-star ${e.is_starred?'starred':''}" onclick="toggleStar(event,${e.id})">
+        ${e.is_starred ? '★' : '☆'}
+      </span>
+      <div class="er-avatar" style="background:${color};color:#fff">${initial}</div>
+      <div class="er-main">
+        <div class="er-top">
+          <span class="er-sender">${escHtml(sender)}</span>
+          <span class="er-subject">${isUnread ? '<strong>' : ''}${escHtml(e.subject)}${isUnread ? '</strong>' : ''} &nbsp;<span style="font-weight:400;color:var(--text-secondary)">— ${escHtml((e.body||'').substring(0,60))}…</span></span>
+        </div>
+      </div>
+      <div class="er-right">
+        <span class="er-time">${ts}</span>
+        <div class="er-badges">
+          <span class="threat-chip threat-${threat}">${threat}</span>
+          <span class="score-pill ${isSpam?'score-spam':'score-clean'}">${Math.round(score*100)}%</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function selectEmail(id) {
+  const email = emails.find(e => e.id === id);
+  if (!email) return;
+  selectedId = id;
+  if (!email.is_read) {
+    email.is_read = true;
+    fetch(`/api/email/${id}/read`, { method: 'POST' });
+  }
+  renderList();
+  showDetail(email);
+}
+
+function showDetail(email) {
+  const a = email.analysis || email;
+  const isSpam = a.is_spam !== undefined ? a.is_spam : email.is_spam;
+  const score = a.spam_score !== undefined ? a.spam_score : email.spam_score;
+  const confidence = a.confidence !== undefined ? a.confidence : email.confidence;
+  const verdict = a.verdict || email.verdict || '';
+  const threat = a.threat_level || email.threat_level || 'NONE';
+  const category = a.category || email.category || 'legitimate';
+  const redFlags = a.red_flags || email.red_flags || [];
+  const layerScores = a.layer_scores || email.layer_scores || {};
+  const sender = email.sender || '';
+  const ts = email.timestamp || '';
+
+  const layerBars = Object.entries(layerScores).map(([k,v]) => `
+    <div class="layer-row">
+      <span class="layer-name">${k.replace('_',' ')}</span>
+      <div class="layer-track"><div class="layer-fill" style="width:${v*100}%;background:${LAYER_COLORS[k]||'#1a73e8'}"></div></div>
+      <span class="layer-pct">${Math.round(v*100)}%</span>
+    </div>`).join('');
+
+  const flagsHtml = redFlags.length
+    ? redFlags.map(f => `<div class="flag-row"><span class="flag-icon">⚑</span>${escHtml(f)}</div>`).join('')
+    : `<div style="font-size:13px;color:var(--text-secondary);padding:4px 0">No red flags — email appears clean.</div>`;
+
+  document.getElementById('detailPanel').innerHTML = `
+    <div class="detail-header">
+      <div class="detail-subject">${escHtml(email.subject || '(no subject)')}</div>
+      <div class="detail-meta">
+        <span class="threat-chip threat-${threat}">${threat}</span>
+        <span class="score-pill ${isSpam?'score-spam':'score-clean'}">${Math.round(score*100)}% spam</span>
+        <span class="detail-sender">from <strong>${escHtml(sender)}</strong></span>
+        <span class="detail-time">${ts}</span>
+      </div>
+    </div>
+    <div class="detail-actions">
+      <button class="action-btn" onclick="toggleStar(event,${email.id});this.textContent=emails.find(e=>e.id===${email.id})?.is_starred?'★ Starred':'☆ Star'">
+        ${email.is_starred ? '★ Starred' : '☆ Star'}
+      </button>
+      <button class="action-btn danger" onclick="deleteEmail(${email.id})">🗑️ Delete</button>
+      <button class="action-btn" onclick="showToast('Marked as not spam')">✉️ Not spam</button>
+    </div>
+    <div class="detail-body">
+      <div class="email-body-text">${escHtml(email.body || '')}</div>
+
+      <div class="analysis-section">
+        <div class="analysis-title">🤖 AI Threat Analysis</div>
+        <div class="verdict-banner ${isSpam?'spam':'clean'}">
+          <span class="verdict-icon">${isSpam?'🚫':'✅'}</span>
+          <div class="verdict-info">
+            <div class="verdict-label ${isSpam?'spam':'clean'}">${escHtml(verdict)}</div>
+            <div class="verdict-confidence">Confidence: ${confidence}% · Category: ${category.replace(/_/g,' ')}</div>
+          </div>
+          <span class="verdict-score ${isSpam?'spam':'clean'}">${Math.round(score*100)}<span style="font-size:16px">%</span></span>
+        </div>
+      </div>
+
+      <div class="analysis-section">
+        <div class="analysis-title">📊 Detection Layer Scores</div>
+        <div class="layer-grid">${layerBars}</div>
+      </div>
+
+      <div class="analysis-section">
+        <div class="analysis-title">⚑ Red Flags (${redFlags.length})</div>
+        <div class="red-flags">${flagsHtml}</div>
+      </div>
+    </div>`;
+}
+
+function toggleStar(e, id) {
+  e.stopPropagation();
+  const email = emails.find(em => em.id === id);
+  if (email) {
+    email.is_starred = !email.is_starred;
+    fetch(`/api/email/${id}/star`, { method: 'POST' });
+    renderList();
+  }
+}
+
+function deleteEmail(id) {
+  if (!confirm('Delete this email?')) return;
+  fetch(`/api/email/${id}`, { method: 'DELETE' });
+}
+
+function clearAll() {
+  if (!confirm('Clear all emails?')) return;
+  fetch('/api/clear_inbox', { method: 'POST' });
+}
+
+function renderEmpty() {
+  document.getElementById('detailPanel').innerHTML = `
+    <div class="detail-empty">
+      <div class="empty-icon">🔍</div>
+      <div class="empty-title">Select an email</div>
+      <div class="empty-sub">Click any email to see full content and AI analysis.</div>
+    </div>`;
+}
+
+function updateStats(s) {
+  document.getElementById('statTotal').textContent = s.total || 0;
+  document.getElementById('statSpam').textContent = s.spam || 0;
+  document.getElementById('statLegit').textContent = s.legitimate || 0;
+  document.getElementById('totalCount').textContent = s.total || 0;
+  document.getElementById('spamCount').textContent = s.spam || 0;
+  document.getElementById('cleanCount').textContent = s.legitimate || 0;
+  if (s.ml_accuracy) document.getElementById('mlAccuracy').textContent = s.ml_accuracy + '%';
+  const total = s.total || 1;
+  document.getElementById('pbSpam').style.width = ((s.spam||0)/total*100) + '%';
+  document.getElementById('pbLegit').style.width = ((s.legitimate||0)/total*100) + '%';
+
+  // Count threat levels from local emails
+  const tc = { CRITICAL:0, HIGH:0, MEDIUM:0, LOW:0 };
+  emails.forEach(e => { const t = e.threat_level; if (tc[t] !== undefined) tc[t]++; });
+  Object.entries(tc).forEach(([k,v]) => {
+    const el = document.getElementById('tc_' + k);
+    if (el) el.textContent = v;
+  });
+}
+
+function escHtml(str) {
+  return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Init
+fetch('/api/stats').then(r=>r.json()).then(updateStats);
+fetch('/api/inbox').then(r=>r.json()).then(data => {
+  emails = data;
+  renderList();
+  if (emails.length > 0) showDetail(emails[0]);
+});
+</script>
+</body>
+</html>

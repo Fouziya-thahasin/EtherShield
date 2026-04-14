@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpamShield — Threat Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Roboto+Mono:wght@400;500&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --primary: #1a73e8;
+  --bg: #0d1117;
+  --bg2: #161b22;
+  --bg3: #21262d;
+  --border: #30363d;
+  --text: #e6edf3;
+  --text2: #8b949e;
+  --text3: #484f58;
+  --red: #f85149;
+  --orange: #d29922;
+  --green: #3fb950;
+  --blue: #58a6ff;
+  --purple: #bc8cff;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'Roboto', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* TOPBAR */
+.topbar {
+  height: 60px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  gap: 16px;
+  flex-shrink: 0;
+}
+.logo { display:flex; align-items:center; gap:10px; text-decoration:none; }
+.logo-icon {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, #1a73e8, #1557b0);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+.logo-text { font-family:'Google Sans',sans-serif; font-size:18px; font-weight:700; color:var(--text); }
+.logo-text span { color: var(--blue); }
+.topbar-right { margin-left:auto; display:flex; gap:8px; align-items:center; }
+.nav-btn {
+  padding: 7px 16px; border-radius: 20px; border: 1px solid var(--border);
+  font-size: 13px; font-weight:500; cursor:pointer; transition:all .15s;
+  text-decoration:none; font-family:'Google Sans',sans-serif;
+}
+.nav-btn.ghost { background:transparent; color:var(--text2); }
+.nav-btn.ghost:hover { background:var(--bg3); color:var(--text); }
+.nav-btn.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+.nav-btn.primary:hover { background:#1557b0; }
+.live-badge {
+  display:flex; align-items:center; gap:6px;
+  background:rgba(63,185,80,.1); border:1px solid rgba(63,185,80,.3);
+  border-radius:20px; padding:5px 14px; font-size:12px; font-weight:500; color:var(--green);
+}
+.live-dot { width:7px;height:7px;background:var(--green);border-radius:50%; animation:pulse 1.8s ease infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(.8)} }
+
+/* MAIN CONTENT */
+.content { flex:1; padding:24px; display:flex; flex-direction:column; gap:20px; max-width:1400px; width:100%; margin:0 auto; }
+
+/* KPI CARDS */
+.kpi-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:16px; }
+.kpi-card {
+  background:var(--bg2); border:1px solid var(--border); border-radius:12px;
+  padding:20px; transition:border-color .2s;
+}
+.kpi-card:hover { border-color:var(--blue); }
+.kpi-label { font-size:11px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:var(--text2); margin-bottom:8px; }
+.kpi-value { font-size:36px; font-weight:700; font-family:'Google Sans',sans-serif; line-height:1; margin-bottom:4px; }
+.kpi-sub { font-size:12px; color:var(--text2); }
+.kpi-card.blue .kpi-value { color:var(--blue); }
+.kpi-card.red .kpi-value { color:var(--red); }
+.kpi-card.green .kpi-value { color:var(--green); }
+.kpi-card.orange .kpi-value { color:var(--orange); }
+.kpi-card.purple .kpi-value { color:var(--purple); }
+
+/* TWO-COL LAYOUT */
+.two-col { display:grid; grid-template-columns:1fr 360px; gap:16px; }
+.three-col { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+
+/* PANELS */
+.panel {
+  background:var(--bg2); border:1px solid var(--border); border-radius:12px; overflow:hidden;
+}
+.panel-header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:16px 20px; border-bottom:1px solid var(--border);
+}
+.panel-title { font-size:14px; font-weight:700; font-family:'Google Sans',sans-serif; color:var(--text); }
+.panel-sub { font-size:12px; color:var(--text2); }
+.panel-body { padding:16px 20px; }
+
+/* Threat level table */
+.threat-table { width:100%; border-collapse:collapse; }
+.threat-table th {
+  text-align:left; font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase;
+  color:var(--text2); padding:8px 12px; border-bottom:1px solid var(--border);
+}
+.threat-table td { padding:12px; border-bottom:1px solid var(--border); font-size:13px; vertical-align:middle; }
+.threat-table tr:last-child td { border-bottom:none; }
+.threat-table tr { cursor:pointer; transition:background .1s; }
+.threat-table tr:hover td { background:var(--bg3); }
+.tt-sender { font-weight:500; color:var(--text); max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tt-subject { color:var(--text2); max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tt-score { font-family:'Roboto Mono',monospace; font-size:12px; font-weight:500; }
+.tt-score.high { color:var(--red); }
+.tt-score.med { color:var(--orange); }
+.tt-score.low { color:var(--green); }
+
+/* Threat chip */
+.chip {
+  display:inline-flex; align-items:center; gap:4px;
+  font-size:10px; font-weight:700; padding:3px 10px; border-radius:20px;
+  font-family:'Google Sans',sans-serif; letter-spacing:.3px;
+}
+.chip-CRITICAL { background:rgba(248,81,73,.15); color:var(--red); border:1px solid rgba(248,81,73,.3); }
+.chip-HIGH     { background:rgba(210,153,34,.15); color:var(--orange); border:1px solid rgba(210,153,34,.3); }
+.chip-MEDIUM   { background:rgba(88,166,255,.15); color:var(--blue); border:1px solid rgba(88,166,255,.3); }
+.chip-LOW      { background:rgba(63,185,80,.15); color:var(--green); border:1px solid rgba(63,185,80,.3); }
+.chip-NONE     { background:var(--bg3); color:var(--text2); border:1px solid var(--border); }
+
+/* Category bars */
+.cat-bar-row { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+.cat-bar-label { font-size:13px; color:var(--text2); width:110px; flex-shrink:0; }
+.cat-bar-track { flex:1; height:8px; background:var(--bg3); border-radius:4px; overflow:hidden; }
+.cat-bar-fill { height:100%; border-radius:4px; transition:width .6s ease; }
+.cat-bar-count { font-size:12px; font-family:'Roboto Mono',monospace; color:var(--text2); width:28px; text-align:right; }
+
+/* ML panel */
+.ml-panel { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+.ml-metric { background:var(--bg3); border-radius:10px; padding:14px 16px; }
+.ml-metric-label { font-size:11px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:var(--text2); margin-bottom:4px; }
+.ml-metric-value { font-size:24px; font-weight:700; font-family:'Google Sans',sans-serif; }
+.ml-metric-value.blue { color:var(--blue); }
+.ml-metric-value.green { color:var(--green); }
+.ml-metric-value.red { color:var(--red); }
+.ml-metric-value.purple { color:var(--purple); }
+
+/* Recent feed */
+.feed-item {
+  display:flex; align-items:center; gap:10px;
+  padding:10px 0; border-bottom:1px solid var(--border);
+  font-size:12px;
+}
+.feed-item:last-child { border-bottom:none; }
+.feed-icon { font-size:16px; flex-shrink:0; }
+.feed-main { flex:1; min-width:0; }
+.feed-sender { font-weight:500; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.feed-subject { color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.feed-right { text-align:right; flex-shrink:0; }
+.feed-score { font-family:'Roboto Mono',monospace; font-size:11px; font-weight:500; }
+
+/* Detail modal */
+.modal-overlay {
+  position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:1000;
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; pointer-events:none; transition:opacity .2s;
+}
+.modal-overlay.open { opacity:1; pointer-events:all; }
+.modal {
+  background:var(--bg2); border:1px solid var(--border); border-radius:16px;
+  width:680px; max-height:85vh; overflow-y:auto; padding:28px;
+  transform:scale(.95); transition:transform .2s;
+  box-shadow:0 24px 64px rgba(0,0,0,.6);
+}
+.modal-overlay.open .modal { transform:scale(1); }
+.modal-close {
+  position:absolute; top:16px; right:20px;
+  background:none; border:none; color:var(--text2); font-size:20px; cursor:pointer;
+  padding:4px 8px; border-radius:6px;
+}
+.modal-close:hover { background:var(--bg3); color:var(--text); }
+.modal-subject { font-size:22px; font-weight:400; font-family:'Google Sans',sans-serif; margin-bottom:12px; line-height:1.3; }
+.modal-meta { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+.modal-body-text {
+  background:var(--bg3); border-radius:8px; padding:16px;
+  font-size:13px; line-height:1.7; color:var(--text2); white-space:pre-wrap; word-break:break-word;
+  margin-bottom:16px; border:1px solid var(--border);
+}
+.section-title { font-size:11px; font-weight:700; letter-spacing:.8px; text-transform:uppercase; color:var(--text2); margin:16px 0 8px; }
+.verdict-row {
+  display:flex; align-items:center; gap:12px;
+  background:var(--bg3); border-radius:10px; padding:14px 16px; margin-bottom:12px;
+}
+.verdict-row.spam { border-left:3px solid var(--red); }
+.verdict-row.clean { border-left:3px solid var(--green); }
+.verdict-text { flex:1; }
+.verdict-name { font-size:14px; font-weight:700; }
+.verdict-name.spam { color:var(--red); }
+.verdict-name.clean { color:var(--green); }
+.verdict-conf { font-size:12px; color:var(--text2); margin-top:2px; }
+.verdict-pct { font-size:28px; font-weight:700; font-family:'Google Sans',sans-serif; }
+.verdict-pct.spam { color:var(--red); }
+.verdict-pct.clean { color:var(--green); }
+.layer-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+.layer-name { font-size:12px; color:var(--text2); width:100px; flex-shrink:0; }
+.layer-track { flex:1; height:6px; background:var(--border); border-radius:3px; overflow:hidden; }
+.layer-fill { height:100%; border-radius:3px; }
+.layer-pct { font-size:11px; color:var(--text2); width:30px; text-align:right; font-family:monospace; }
+.flag-row-m {
+  display:flex; align-items:center; gap:8px;
+  background:rgba(248,81,73,.1); border-radius:8px; padding:8px 12px;
+  margin-bottom:6px; font-size:12px; color:var(--red); font-weight:500;
+  border:1px solid rgba(248,81,73,.2);
+}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <a href="/" class="logo">
+    <div class="logo-icon">🛡️</div>
+    <span class="logo-text">Spam<span>Shield</span></span>
+  </a>
+  <span style="font-size:13px;color:var(--text2);font-weight:500;padding:4px 12px;background:var(--bg3);border-radius:20px;border:1px solid var(--border)">🛡️ Threat Dashboard</span>
+  <div class="topbar-right">
+    <div class="live-badge"><div class="live-dot"></div> LIVE</div>
+    <a href="/" class="nav-btn ghost">📬 Inbox</a>
+    <a href="/simulator" class="nav-btn primary">📡 Simulator</a>
+  </div>
+</div>
+
+<!-- CONTENT -->
+<div class="content">
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid">
+    <div class="kpi-card blue">
+      <div class="kpi-label">Total Analysed</div>
+      <div class="kpi-value" id="kTotal">0</div>
+      <div class="kpi-sub">All time</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Spam Blocked</div>
+      <div class="kpi-value" id="kSpam">0</div>
+      <div class="kpi-sub" id="kSpamPct">0% of total</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-label">Legitimate</div>
+      <div class="kpi-value" id="kLegit">0</div>
+      <div class="kpi-sub" id="kLegitPct">0% of total</div>
+    </div>
+    <div class="kpi-card orange">
+      <div class="kpi-label">Critical Threats</div>
+      <div class="kpi-value" id="kCritical">0</div>
+      <div class="kpi-sub">Threat level critical</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">ML Accuracy</div>
+      <div class="kpi-value" id="kML">—</div>
+      <div class="kpi-sub">Naive Bayes model</div>
+    </div>
+  </div>
+
+  <!-- MAIN ROW -->
+  <div class="two-col">
+
+    <!-- BLOCKED EMAILS TABLE -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">🚫 Blocked Emails — by Threat Level</span>
+        <span class="panel-sub" id="blockedCount">0 blocked</span>
+      </div>
+      <div style="overflow-x:auto">
+        <table class="threat-table">
+          <thead>
+            <tr>
+              <th>Threat</th>
+              <th>Sender</th>
+              <th>Subject</th>
+              <th>Category</th>
+              <th>Score</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="threatTableBody">
+            <tr><td colspan="6" style="text-align:center;color:var(--text2);padding:32px">No blocked emails yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+
+      <!-- Category breakdown -->
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">📊 Attack Categories</span></div>
+        <div class="panel-body" id="catBars">
+          <div style="color:var(--text2);font-size:13px">Loading...</div>
+        </div>
+      </div>
+
+      <!-- ML Model info -->
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">🧠 ML Model Stats</span></div>
+        <div class="panel-body">
+          <div class="ml-panel">
+            <div class="ml-metric">
+              <div class="ml-metric-label">Algorithm</div>
+              <div style="font-size:13px;font-weight:500;color:var(--text);margin-top:4px">Naive Bayes<br><span style="font-size:11px;color:var(--text2)">Multinomial + TF-IDF</span></div>
+            </div>
+            <div class="ml-metric">
+              <div class="ml-metric-label">Accuracy</div>
+              <div class="ml-metric-value green" id="mlAcc">—</div>
+            </div>
+            <div class="ml-metric">
+              <div class="ml-metric-label">Layers</div>
+              <div class="ml-metric-value blue">6</div>
+            </div>
+            <div class="ml-metric">
+              <div class="ml-metric-label">Features</div>
+              <div class="ml-metric-value purple">5000</div>
+            </div>
+          </div>
+          <div style="margin-top:12px;font-size:12px;color:var(--text2);line-height:1.6">
+            Ensemble of Naive Bayes ML + 5 rule-based layers. Real accuracy from sklearn — not mocked.
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- RECENT FEED -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">📡 Live Email Feed</span>
+      <span class="panel-sub" id="feedCount">0 events</span>
+    </div>
+    <div class="panel-body" id="liveFeed">
+      <div style="color:var(--text2);font-size:13px">Waiting for emails...</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal" style="position:relative" id="modalContent">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<script>
+const socket = io();
+let allEmails = [];
+let stats = {};
+
+const CAT_COLORS = {
+  phishing: '#f85149', advance_fee: '#d29922', financial_scam: '#e3b341',
+  health_spam: '#bc8cff', malware: '#f85149', romance_scam: '#ff7b72',
+  lottery: '#58a6ff', legitimate: '#3fb950',
+};
+const LAYER_COLORS = {
+  naive_bayes:'#58a6ff', lexical:'#f85149', heuristic:'#d29922',
+  entropy:'#bc8cff', structural:'#3fb950', sender:'#ff7b72',
+};
+
+socket.on('new_email', (email) => {
+  allEmails.unshift(email);
+  if (allEmails.length > 500) allEmails.pop();
+  updateTable();
+  updateFeed(email);
+});
+socket.on('stats_update', (s) => { stats = s; updateKPIs(); updateCatBars(); });
+socket.on('inbox_cleared', () => { allEmails = []; stats = {}; updateAll(); });
+
+function updateAll() { updateKPIs(); updateTable(); updateCatBars(); }
+
+function updateKPIs() {
+  const s = stats;
+  document.getElementById('kTotal').textContent = s.total || 0;
+  document.getElementById('kSpam').textContent = s.spam || 0;
+  document.getElementById('kLegit').textContent = s.legitimate || 0;
+  const total = s.total || 1;
+  document.getElementById('kSpamPct').textContent = Math.round((s.spam||0)/total*100) + '% of total';
+  document.getElementById('kLegitPct').textContent = Math.round((s.legitimate||0)/total*100) + '% of total';
+  if (s.ml_accuracy) {
+    document.getElementById('kML').textContent = s.ml_accuracy + '%';
+    document.getElementById('mlAcc').textContent = s.ml_accuracy + '%';
+  }
+
+  // Count criticals from local data
+  const critical = allEmails.filter(e => (e.threat_level||e.analysis?.threat_level) === 'CRITICAL').length;
+  document.getElementById('kCritical').textContent = critical;
+}
+
+function updateTable() {
+  const blocked = allEmails.filter(e => e.is_spam || e.analysis?.is_spam);
+  document.getElementById('blockedCount').textContent = blocked.length + ' blocked';
+
+  // Sort by threat level
+  const order = { CRITICAL:0, HIGH:1, MEDIUM:2, LOW:3, NONE:4 };
+  const sorted = [...blocked].sort((a,b) => {
+    const ta = a.threat_level || a.analysis?.threat_level || 'NONE';
+    const tb = b.threat_level || b.analysis?.threat_level || 'NONE';
+    return (order[ta]||4) - (order[tb]||4);
+  });
+
+  if (sorted.length === 0) {
+    document.getElementById('threatTableBody').innerHTML =
+      '<tr><td colspan="6" style="text-align:center;color:var(--text2);padding:32px">No blocked emails yet</td></tr>';
+    return;
+  }
+
+  document.getElementById('threatTableBody').innerHTML = sorted.slice(0, 50).map(e => {
+    const a = e.analysis || e;
+    const threat = a.threat_level || e.threat_level || 'NONE';
+    const score = a.spam_score || e.spam_score || 0;
+    const cat = a.category || e.category || 'unknown';
+    const ts = (e.timestamp || '').split(' ')[1]?.substring(0,5) || '';
+    const scoreClass = score > 0.8 ? 'high' : score > 0.6 ? 'med' : 'low';
+    return `<tr onclick="openModal(${e.id})">
+      <td><span class="chip chip-${threat}">${threat}</span></td>
+      <td><span class="tt-sender" title="${escHtml(e.sender)}">${escHtml(e.sender)}</span></td>
+      <td><span class="tt-subject" title="${escHtml(e.subject)}">${escHtml(e.subject)}</span></td>
+      <td><span style="font-size:12px;color:var(--text2)">${cat.replace(/_/g,' ')}</span></td>
+      <td><span class="tt-score ${scoreClass}">${Math.round(score*100)}%</span></td>
+      <td style="color:var(--text2);font-size:12px">${ts}</td>
+    </tr>`;
+  }).join('');
+}
+
+function updateCatBars() {
+  const s = stats;
+  const cats = [
+    ['phishing','🎣 Phishing', s.phishing||0],
+    ['advance_fee','💰 Advance Fee', s.advance_fee||0],
+    ['financial_scam','💸 Financial', s.financial_scam||0],
+    ['health_spam','💊 Health', s.health_spam||0],
+    ['malware','🦠 Malware', s.malware||0],
+    ['romance_scam','💔 Romance', s.romance_scam||0],
+    ['lottery','🎰 Lottery', s.lottery||0],
+  ];
+  const maxVal = Math.max(...cats.map(c => c[2]), 1);
+  document.getElementById('catBars').innerHTML = cats.map(([key, label, count]) => `
+    <div class="cat-bar-row">
+      <span class="cat-bar-label">${label}</span>
+      <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${count/maxVal*100}%;background:${CAT_COLORS[key]||'#58a6ff'}"></div></div>
+      <span class="cat-bar-count">${count}</span>
+    </div>`).join('');
+}
+
+let feedItems = [];
+function updateFeed(email) {
+  feedItems.unshift(email);
+  if (feedItems.length > 20) feedItems.pop();
+  const a = email.analysis || email;
+  const isSpam = a.is_spam !== undefined ? a.is_spam : email.is_spam;
+  const score = a.spam_score || email.spam_score || 0;
+  const threat = a.threat_level || email.threat_level || 'NONE';
+  const ts = (email.timestamp||'').split(' ')[1]?.substring(0,5) || '';
+  const scoreClass = score > 0.8 ? 'high' : score > 0.6 ? 'med' : 'low';
+
+  const feed = document.getElementById('liveFeed');
+  const item = document.createElement('div');
+  item.className = 'feed-item';
+  item.innerHTML = `
+    <span class="feed-icon">${isSpam ? '🚫' : '✅'}</span>
+    <div class="feed-main">
+      <div class="feed-sender">${escHtml(email.sender||'')}</div>
+      <div class="feed-subject">${escHtml(email.subject||'')}</div>
+    </div>
+    <div class="feed-right">
+      <span class="chip chip-${threat}" style="font-size:9px">${threat}</span><br>
+      <span class="feed-score ${scoreClass}" style="margin-top:4px;display:inline-block">${Math.round(score*100)}%</span>
+    </div>`;
+  item.style.cursor = 'pointer';
+  item.onclick = () => openModal(email.id);
+
+  if (feed.firstChild?.tagName === undefined || feed.firstChild?.textContent?.includes('Waiting')) {
+    feed.innerHTML = '';
+  }
+  feed.insertBefore(item, feed.firstChild);
+  while (feed.children.length > 20) feed.lastChild.remove();
+}
+
+function openModal(id) {
+  const email = allEmails.find(e => e.id === id);
+  if (!email) return;
+  const a = email.analysis || email;
+  const isSpam = a.is_spam !== undefined ? a.is_spam : email.is_spam;
+  const score = a.spam_score || email.spam_score || 0;
+  const confidence = a.confidence || email.confidence || 0;
+  const verdict = a.verdict || email.verdict || '';
+  const threat = a.threat_level || email.threat_level || 'NONE';
+  const category = a.category || email.category || 'legitimate';
+  const redFlags = a.red_flags || email.red_flags || [];
+  const layerScores = a.layer_scores || email.layer_scores || {};
+
+  const layerBars = Object.entries(layerScores).map(([k,v]) => `
+    <div class="layer-row">
+      <span class="layer-name">${k.replace('_',' ')}</span>
+      <div class="layer-track"><div class="layer-fill" style="width:${v*100}%;background:${LAYER_COLORS[k]||'#58a6ff'}"></div></div>
+      <span class="layer-pct">${Math.round(v*100)}%</span>
+    </div>`).join('');
+
+  const flagsHtml = redFlags.length
+    ? redFlags.map(f => `<div class="flag-row-m">⚑ ${escHtml(f)}</div>`).join('')
+    : '<div style="font-size:12px;color:var(--text2)">No red flags detected.</div>';
+
+  document.getElementById('modalBody').innerHTML = `
+    <div class="modal-subject">${escHtml(email.subject||'(no subject)')}</div>
+    <div class="modal-meta">
+      <span class="chip chip-${threat}">${threat}</span>
+      <span class="chip" style="background:rgba(88,166,255,.1);color:#58a6ff;border:1px solid rgba(88,166,255,.3)">${category.replace(/_/g,' ')}</span>
+      <span style="font-size:13px;color:var(--text2)">from ${escHtml(email.sender||'')}</span>
+      <span style="font-size:12px;color:var(--text2);margin-left:auto">${email.timestamp||''}</span>
+    </div>
+
+    <div class="section-title">Email Body</div>
+    <div class="modal-body-text">${escHtml(email.body||'')}</div>
+
+    <div class="section-title">AI Verdict</div>
+    <div class="verdict-row ${isSpam?'spam':'clean'}">
+      <span style="font-size:28px">${isSpam?'🚫':'✅'}</span>
+      <div class="verdict-text">
+        <div class="verdict-name ${isSpam?'spam':'clean'}">${escHtml(verdict)}</div>
+        <div class="verdict-conf">Confidence: ${confidence}% · Category: ${category.replace(/_/g,' ')}</div>
+      </div>
+      <span class="verdict-pct ${isSpam?'spam':'clean'}">${Math.round(score*100)}%</span>
+    </div>
+
+    <div class="section-title">Detection Layers</div>
+    ${layerBars}
+
+    <div class="section-title">Red Flags (${redFlags.length})</div>
+    ${flagsHtml}
+  `;
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modalOverlay') || e.target.classList.contains('modal-close')) {
+    document.getElementById('modalOverlay').classList.remove('open');
+  }
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('modalOverlay').classList.remove('open'); });
+
+function escHtml(str) {
+  return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Init
+fetch('/api/stats').then(r=>r.json()).then(s=>{ stats=s; updateAll(); });
+fetch('/api/inbox').then(r=>r.json()).then(data => {
+  allEmails = data;
+  updateTable();
+  data.slice(0,20).reverse().forEach(updateFeed);
+});
+</script>
+</body>
+</html>

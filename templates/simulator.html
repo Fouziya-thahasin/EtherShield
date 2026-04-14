@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpamShield AI — Attack Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080b10;
+  --bg2: #0e1219;
+  --bg3: #141a24;
+  --bg4: #1a2230;
+  --border: #1e2d3d;
+  --border2: #263548;
+  --border3: #304560;
+  --accent: #00d4ff;
+  --accent2: #0088cc;
+  --red: #ff2244;
+  --orange: #ff7722;
+  --yellow: #ffcc00;
+  --green: #00ff88;
+  --purple: #cc44ff;
+  --pink: #ff44aa;
+  --text: #ddeeff;
+  --text2: #7799bb;
+  --text3: #445566;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-ui: 'Rajdhani', sans-serif;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 1fr 420px;
+  grid-template-rows: 64px 1fr;
+  grid-template-areas: "header header" "main log";
+}
+
+/* ── HEADER ── */
+header {
+  grid-area: header;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 28px;
+  gap: 16px;
+  position: relative;
+}
+header::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--red) 30%, var(--orange) 70%, transparent);
+  opacity: 0.5;
+}
+.header-logo {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.logo-badge {
+  background: linear-gradient(135deg, var(--red), var(--orange));
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+.status-indicator {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.status-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--text3);
+  transition: all 0.3s;
+}
+.status-dot.running { background: var(--red); box-shadow: 0 0 8px var(--red); animation: blink 0.8s ease infinite; }
+.status-dot.ready { background: var(--green); box-shadow: 0 0 8px var(--green); }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.status-text { font-size: 12px; font-weight: 600; letter-spacing: 1px; color: var(--text2); }
+.inbox-link {
+  background: rgba(0, 212, 255, 0.1);
+  border: 1px solid var(--border3);
+  border-radius: 8px;
+  padding: 7px 16px;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  transition: all 0.2s;
+}
+.inbox-link:hover { background: rgba(0,212,255,0.18); }
+
+/* ── MAIN PANEL ── */
+main {
+  grid-area: main;
+  padding: 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+main::-webkit-scrollbar { width: 4px; }
+main::-webkit-scrollbar-thumb { background: var(--border3); border-radius: 2px; }
+
+.panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+}
+.panel-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* Attack Category Grid */
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 0;
+}
+.cat-card {
+  background: var(--bg3);
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+.cat-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.cat-card.selected { border-color: var(--cat-color, var(--accent)); }
+.cat-card.selected::before { opacity: 0.08; background: var(--cat-color, var(--accent)); }
+.cat-card:hover { border-color: var(--border3); }
+.cat-emoji { font-size: 24px; margin-bottom: 6px; }
+.cat-name {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--text2);
+}
+.cat-count-badge {
+  position: absolute;
+  top: 6px; right: 6px;
+  background: var(--cat-color, var(--accent));
+  color: #000;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  display: none;
+}
+.cat-card.selected .cat-count-badge { display: block; }
+
+/* Sliders */
+.slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.slider-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.slider-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+  letter-spacing: 0.5px;
+}
+.slider-value {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.slider-value.spam-val { color: var(--red); }
+input[type=range] {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  outline: none;
+  border: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  background: var(--border2);
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid var(--bg);
+  transition: transform 0.1s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+#totalSlider::-webkit-slider-thumb { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+#spamSlider::-webkit-slider-thumb { background: var(--red); box-shadow: 0 0 8px var(--red); }
+#delaySlider::-webkit-slider-thumb { background: var(--yellow); box-shadow: 0 0 8px var(--yellow); }
+
+/* Mix visualization */
+.mix-bar {
+  height: 32px;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  margin: 14px 0 8px;
+  border: 1px solid var(--border);
+}
+.mix-spam { background: linear-gradient(90deg, var(--red), var(--orange)); transition: width 0.3s; display:flex;align-items:center;justify-content:center; }
+.mix-clean { background: linear-gradient(90deg, var(--green), var(--accent)); transition: width 0.3s; display:flex;align-items:center;justify-content:center; }
+.mix-label { font-size: 10px; font-weight: 700; color: rgba(0,0,0,0.8); letter-spacing: 0.5px; white-space:nowrap;overflow:hidden; }
+
+/* Launch button */
+.launch-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.launch-btn {
+  width: 100%;
+  padding: 18px;
+  border-radius: 12px;
+  border: none;
+  font-family: var(--font-ui);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: linear-gradient(135deg, var(--red), var(--orange));
+  color: white;
+  box-shadow: 0 4px 24px rgba(255, 34, 68, 0.3);
+  position: relative;
+  overflow: hidden;
+}
+.launch-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+  transform: translateX(-100%);
+  transition: transform 0.3s;
+}
+.launch-btn:hover::after { transform: translateX(100%); }
+.launch-btn:hover { box-shadow: 0 6px 32px rgba(255, 34, 68, 0.5); transform: translateY(-1px); }
+.launch-btn:disabled {
+  background: var(--bg4);
+  color: var(--text3);
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+.stop-btn {
+  width: 100%;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border3);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  background: var(--bg3);
+  color: var(--text2);
+  transition: all 0.2s;
+  display: none;
+}
+.stop-btn.visible { display: block; }
+.stop-btn:hover { background: var(--bg4); color: var(--red); border-color: var(--red); }
+
+/* Progress */
+.progress-section { display: none; }
+.progress-section.visible { display: block; }
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--text3);
+  font-family: var(--font-mono);
+}
+.big-progress-bar {
+  height: 10px;
+  background: var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.big-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--red), var(--orange), var(--yellow));
+  border-radius: 5px;
+  transition: width 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+.big-progress-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+  animation: shimmer 1.5s ease infinite;
+}
+@keyframes shimmer { 0%{transform:translateX(-100%)} 100%{transform:translateX(200%)} }
+
+/* Quick Presets */
+.presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.preset-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  cursor: pointer;
+  font-family: var(--font-ui);
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  transition: all 0.15s;
+  text-align: left;
+}
+.preset-btn:hover { background: var(--bg4); border-color: var(--border3); color: var(--text); }
+.preset-name { font-size: 13px; font-weight: 700; margin-bottom: 2px; }
+.preset-desc { font-size: 10px; color: var(--text3); }
+
+/* ── LOG PANEL ── */
+.log-panel {
+  grid-area: log;
+  background: var(--bg2);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+}
+.log-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.log-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text3);
+}
+.log-count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text3);
+}
+.log-clear {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 10px;
+  font-size: 11px;
+  color: var(--text3);
+  cursor: pointer;
+  font-family: var(--font-ui);
+  transition: all 0.15s;
+}
+.log-clear:hover { color: var(--red); border-color: var(--red); }
+
+.log-entries {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.log-entries::-webkit-scrollbar { width: 3px; }
+.log-entries::-webkit-scrollbar-thumb { background: var(--border3); }
+
+.log-entry {
+  padding: 8px 10px;
+  border-radius: 6px;
+  margin-bottom: 4px;
+  border-left: 2px solid transparent;
+  animation: logIn 0.2s ease;
+  line-height: 1.5;
+}
+@keyframes logIn { from{opacity:0;transform:translateX(4px)} to{opacity:1;transform:translateX(0)} }
+.log-entry.spam { background: rgba(255,34,68,0.07); border-color: var(--red); }
+.log-entry.clean { background: rgba(0,255,136,0.05); border-color: var(--green); }
+.log-entry.info { background: rgba(0,212,255,0.05); border-color: var(--accent); }
+.log-entry.system { background: var(--bg3); border-color: var(--text3); color: var(--text3); }
+.log-time { color: var(--text3); margin-right: 6px; }
+.log-sender { color: var(--accent); }
+.log-score { float: right; font-weight: 700; }
+.log-score.spam { color: var(--red); }
+.log-score.clean { color: var(--green); }
+.log-subject { color: var(--text2); display: block; margin-top: 2px; padding-left: 56px; }
+
+/* Counter displays */
+.counter-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.counter-box {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  text-align: center;
+}
+.counter-num {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 700;
+  display: block;
+}
+.counter-num.sent { color: var(--accent); }
+.counter-num.caught { color: var(--red); }
+.counter-num.missed { color: var(--green); }
+.counter-sub {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text3);
+  margin-top: 2px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-logo">
+    <span>⚡</span>
+    Attack Simulator
+    <div class="logo-badge">SMTP</div>
+  </div>
+  <div class="status-indicator">
+    <div class="status-dot ready" id="statusDot"></div>
+    <span class="status-text" id="statusText">READY</span>
+  </div>
+  <a href="/" target="_blank" class="inbox-link">📬 View Inbox →</a>
+</header>
+
+<main>
+  <!-- Attack Categories -->
+  <div class="panel">
+    <div class="panel-title">⚡ Attack Categories</div>
+    <div class="category-grid" id="categoryGrid">
+      <div class="cat-card selected" data-cat="phishing" style="--cat-color:#ff4444" onclick="toggleCat(this)">
+        <div class="cat-emoji">🎣</div>
+        <div class="cat-name">Phishing</div>
+        <div class="cat-count-badge">✓</div>
+      </div>
+      <div class="cat-card selected" data-cat="advance_fee" style="--cat-color:#ff8800" onclick="toggleCat(this)">
+        <div class="cat-emoji">💰</div>
+        <div class="cat-name">Advance Fee</div>
+        <div class="cat-count-badge">✓</div>
+      </div>
+      <div class="cat-card selected" data-cat="financial_scam" style="--cat-color:#ffcc00" onclick="toggleCat(this)">
+        <div class="cat-emoji">💸</div>
+        <div class="cat-name">Financial</div>
+        <div class="cat-count-badge">✓</div>
+      </div>
+      <div class="cat-card" data-cat="health_spam" style="--cat-color:#ff44aa" onclick="toggleCat(this)">
+        <div class="cat-emoji">💊</div>
+        <div class="cat-name">Health Spam</div>
+        <div class="cat-count-badge">✓</div>
+      </div>
+      <div class="cat-card" data-cat="malware" style="--cat-color:#aa00ff" onclick="toggleCat(this)">
+        <div class="cat-emoji">🦠</div>
+        <div class="cat-name">Malware</div>
+        <div class="cat-count-badge">✓</div>
+      </div>
+      <div class="cat-card" data-cat="romance_scam" style="--cat-color:#ff6688" onclick="toggleCat(this)">
+        <div class="cat-emoji">💔</div>
+        <div class="cat-name">Romance</div>
+        <div class="cat-count-badge">✓</div>
+      </div>
+      <div class="cat-card" data-cat="lottery" style="--cat-color:#00aaff" onclick="toggleCat(this)">
+        <div class="cat-emoji">🎰</div>
+        <div class="cat-name">Lottery</div>
+        <div class="cat-count-badge">✓</div>
+      </div>
+      <div class="cat-card selected" data-cat="legitimate" style="--cat-color:#00cc66" onclick="toggleCat(this)">
+        <div class="cat-emoji">✉️</div>
+        <div class="cat-name">Legitimate</div>
+        <div class="cat-count-badge">✓</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Volume Controls -->
+  <div class="panel">
+    <div class="panel-title">📊 Volume Controls</div>
+
+    <div class="slider-group" style="margin-bottom:18px">
+      <div class="slider-label-row">
+        <span class="slider-label">Total Emails to Send</span>
+        <span class="slider-value" id="totalVal">20</span>
+      </div>
+      <input type="range" id="totalSlider" min="1" max="100" value="20" oninput="updateSliders()">
+    </div>
+
+    <div class="slider-group" style="margin-bottom:18px">
+      <div class="slider-label-row">
+        <span class="slider-label">Spam Ratio</span>
+        <span class="slider-value spam-val" id="spamVal">60%</span>
+      </div>
+      <input type="range" id="spamSlider" min="0" max="100" value="60" oninput="updateSliders()">
+    </div>
+
+    <div class="slider-group" style="margin-bottom:14px">
+      <div class="slider-label-row">
+        <span class="slider-label">Send Delay (ms)</span>
+        <span class="slider-value" id="delayVal" style="color:var(--yellow)">400ms</span>
+      </div>
+      <input type="range" id="delaySlider" min="100" max="3000" value="400" step="100" oninput="updateSliders()">
+    </div>
+
+    <div class="mix-bar">
+      <div class="mix-spam" id="mixSpam" style="width:60%"><span class="mix-label" id="mixSpamLabel">12 SPAM</span></div>
+      <div class="mix-clean" id="mixClean" style="width:40%"><span class="mix-label" id="mixCleanLabel">8 LEGIT</span></div>
+    </div>
+
+    <div class="counter-row">
+      <div class="counter-box">
+        <span class="counter-num sent" id="sentCount">0</span>
+        <div class="counter-sub">Sent</div>
+      </div>
+      <div class="counter-box">
+        <span class="counter-num caught" id="caughtCount">0</span>
+        <div class="counter-sub">Caught</div>
+      </div>
+      <div class="counter-box">
+        <span class="counter-num missed" id="missedCount">0</span>
+        <div class="counter-sub">Passed</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Presets -->
+  <div class="panel">
+    <div class="panel-title">🎯 Quick Presets</div>
+    <div class="presets">
+      <button class="preset-btn" onclick="applyPreset(10, 50, 600, ['phishing','legitimate'])">
+        <div class="preset-name">🔰 Demo</div>
+        <div class="preset-desc">10 emails, 50% spam, basic mix</div>
+      </button>
+      <button class="preset-btn" onclick="applyPreset(50, 80, 300, ['phishing','advance_fee','financial_scam','malware'])">
+        <div class="preset-name">🌊 Flood Attack</div>
+        <div class="preset-desc">50 emails, 80% spam, fast</div>
+      </button>
+      <button class="preset-btn" onclick="applyPreset(20, 100, 500, ['phishing','malware'])">
+        <div class="preset-name">☢️ Full Blitz</div>
+        <div class="preset-desc">20 emails, 100% spam, phishing</div>
+      </button>
+      <button class="preset-btn" onclick="applyPreset(30, 0, 400, ['legitimate'])">
+        <div class="preset-name">📨 Clean Inbox</div>
+        <div class="preset-desc">30 legit emails, 0% spam</div>
+      </button>
+    </div>
+  </div>
+
+  <!-- Launch -->
+  <div class="panel">
+    <div class="panel-title">🚀 Launch</div>
+    <div class="launch-section">
+      <div class="progress-section" id="progressSection">
+        <div class="progress-header">
+          <span id="progressLabel">Sending emails...</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="big-progress-bar">
+          <div class="big-progress-fill" id="progressFill" style="width:0%"></div>
+        </div>
+      </div>
+      <button class="launch-btn" id="launchBtn" onclick="launchAttack()">
+        ⚡ LAUNCH ATTACK
+      </button>
+      <button class="stop-btn" id="stopBtn" onclick="stopAttack()">
+        ■ STOP
+      </button>
+    </div>
+  </div>
+</main>
+
+<!-- LOG PANEL -->
+<aside class="log-panel">
+  <div class="log-header">
+    <span class="log-title">📡 Transmission Log</span>
+    <span class="log-count" id="logCount">0 events</span>
+    <button class="log-clear" onclick="clearLog()">Clear</button>
+  </div>
+  <div class="log-entries" id="logEntries"></div>
+</aside>
+
+<script>
+// ── EMAIL TEMPLATES ─────────────────────────────────────────────────────────
+const emailTemplates = {
+  phishing: [
+    { sender: "security@paypa1-alerts.tk", subject: "URGENT: Your PayPal Account Has Been Suspended!", body: "Dear Customer, We have detected unusual activity on your PayPal account. Your account has been temporarily suspended. Please verify your account immediately by clicking here: http://paypa1-secure.xyz/verify?token=abc123. Failure to verify within 24 hours will result in permanent account closure. PayPal Security Team" },
+    { sender: "noreply8827@bankofamerica-secure.ml", subject: "Action Required: Unusual Login Attempt Detected", body: "We detected a login attempt to your Bank of America account from an unrecognized device. Please confirm your identity immediately. Click here to verify: http://192.168.1.1/boa-verify. If you do not respond within 24 hours your account will be locked. Security Department" },
+    { sender: "amazon-security29384@gmail.com", subject: "Your Amazon account has been compromised - Verify now", body: "Hello Amazon Customer, We have suspended your Amazon account due to suspicious purchase activity. You must confirm your identity and update your payment information immediately. Click the link below to restore access: http://amaz0n-account.click/restore. Amazon Customer Service" },
+  ],
+  advance_fee: [
+    { sender: "dr.james.cohen@yahoo.com", subject: "CONFIDENTIAL BUSINESS PROPOSAL - $12.5 Million USD", body: "Dear Friend, I am Dr. James Cohen, a senior lawyer in Lagos. My client, a foreign national, died intestate leaving $12.5 million USD in a Nigerian bank. I require your assistance to transfer these funds abroad as a beneficiary. You will receive 40% of the total funds. This is completely legal and safe. Please respond with utmost confidentiality. Awaiting your urgent response." },
+    { sender: "prince.ahmed.2023@tempmail.com", subject: "I need your help to transfer $8.7 million inheritance funds", body: "Greetings dear friend, I am Prince Ahmed Al-Rashid from Dubai. My late father left secret funds of $8.7 million dollars in a foreign account that requires a foreign partner to transfer. I will share 35% with you. All I need is your bank account details to proceed with the wire transfer. God bless you. Prince Ahmed" },
+  ],
+  financial_scam: [
+    { sender: "profits2024@investnow.xyz", subject: "Guaranteed 500% Returns - Bitcoin Investment Opportunity!", body: "Hello! We are offering an EXCLUSIVE investment opportunity with GUARANTEED returns of 500% in just 30 days! Our AI-powered crypto trading algorithm has made our members MILLIONAIRES. Double your money with NO RISK! Act NOW - limited spots available. Invest $1000, get $5000 back guaranteed! Western Union or Bitcoin accepted. Don't miss this once-in-a-lifetime opportunity!" },
+    { sender: "cash-prize-winner@freemoney.ga", subject: "You have won $50,000 CASH PRIZE - Claim Now!!!", body: "CONGRATULATIONS!!! You have been selected as our LUCKY WINNER for $50,000 USD Cash Prize! To claim your prize you must pay a small processing fee of $299 via gift card or wire transfer. Limited time offer - you must act within 24 hours or forfeit your prize! 100% Free money! Contact us immediately: claim@freemoney.ga" },
+  ],
+  health_spam: [
+    { sender: "healthdeals99@pharmacy-online.cf", subject: "Buy Cheap Medications Online - No Prescription Required!", body: "Get the best deals on all medications without prescription! Viagra, Cialis, diet pills, weight loss supplements all available! Lose weight fast with our miracle diet pill - 30 lbs in 30 days GUARANTEED! No prescription needed. Buy Cialis 20mg for only $0.99. Cheap medication shipped worldwide. Order now: pharmacy-online.cf/order" },
+    { sender: "weightloss@slimfast99.xyz", subject: "Lose 30 lbs in 30 Days - Miracle Diet Pill No Exercise Needed!", body: "AMAZING weight loss discovery! Our revolutionary diet pill burns fat while you sleep! No exercise needed! No diet required! Clinical studies PROVE 100% effective! Doctors HATE this secret! Lose weight fast with zero effort. Order now and get FREE shipping. Limited supply available. Buy now before it's gone!" },
+  ],
+  malware: [
+    { sender: "invoice-dept@accounting-sys.download", subject: "URGENT: Invoice #INV-2024-8834 Payment Required", body: "Please find attached your invoice for services rendered. Payment is overdue and must be made immediately to avoid service interruption. Open the attached document to view your invoice details and payment instructions: invoice_INV2024.exe. This is your FINAL NOTICE before legal action. Accounts Department" },
+    { sender: "hr-payroll@company-docs.click", subject: "Your December Payslip is Ready - Download Now", body: "Dear Employee, Your December 2024 payslip is now available for download. Please click the link below to download and view your payslip document: http://company-docs.click/payslip_dec2024.zip.exe. If you have any questions about your pay, please contact HR. Human Resources Department" },
+  ],
+  romance_scam: [
+    { sender: "jessica.miller2024@tempmail.com", subject: "Hi there - I found you and would love to connect 💕", body: "Hello dear, I hope you don't mind me reaching out. My name is Jessica and I am a beautiful woman looking for a serious relationship. I found your profile and felt an instant connection. I am lonely and looking for love. I am currently working in the military overseas but will return soon. Can we chat? Please send me your email so we can connect. You seem like a wonderful person. With love, Jessica" },
+  ],
+  lottery: [
+    { sender: "lottery-results@uk-national-lottery.tk", subject: "You Have Won £2,500,000 in the UK National Lottery!", body: "CONGRATULATIONS! Your email address has been selected as a winner in the UK National Lottery Email Draw! You have won the sum of £2,500,000 GBP! To claim your prize, send your full name, address, phone number, and a processing fee of £250 to our agent. Reference: LOTTERY/WIN/2024/UK. Your lottery ticket number: UKL-2024-88843. Contact our claims agent immediately!" },
+  ],
+  legitimate: [
+    { sender: "john.smith@techcorp.com", subject: "Follow up on Q4 project proposal", body: "Hi team, I wanted to follow up on the Q4 project proposal we discussed in last week's meeting. Could you please send over the updated timeline and budget breakdown? We need to finalize this before the board meeting on Thursday. Also, please find attached the report from our last quarterly review. Let me know if you have any questions. Best regards, John" },
+    { sender: "sarah.johnson@marketing.io", subject: "Team lunch this Friday - Please RSVP", body: "Hi everyone, Just a reminder that we have our team lunch this Friday at 12:30 PM at Riverside Restaurant. Please let me know if you can make it so we can give the restaurant an accurate headcount. We'll be celebrating the successful product launch and Q3 achievements. Looking forward to seeing everyone there! Cheers, Sarah" },
+    { sender: "noreply@github.com", subject: "Your pull request has been reviewed", body: "Hi there, Your pull request #342 'Fix authentication middleware' has been reviewed by 2 team members. Comments have been left on specific lines. Please review the feedback and make the requested changes. Once all discussions are resolved, the PR will be ready to merge. Thank you for your contribution to the project. GitHub Notifications" },
+    { sender: "billing@cloudhosting.com", subject: "Your invoice for November 2024 - $47.99", body: "Dear Customer, Your invoice for November 2024 is now available. Amount due: $47.99. Due date: December 15, 2024. Services: Cloud Hosting Basic Plan - 1 month. You can view and download your invoice from your account dashboard. Payment will be automatically charged to your card on file. Thank you for your continued business. Billing Team" },
+    { sender: "conferences@techsummit2025.org", subject: "Speaker Confirmation - TechSummit 2025", body: "Dear Dr. Williams, We are pleased to confirm your participation as a speaker at TechSummit 2025. Your session 'AI in Healthcare' is scheduled for March 15, 2025 at 2:00 PM. Please review the attached presentation guidelines and submit your final slides by February 28th. Hotel accommodation has been arranged at the Grand Hyatt. Travel reimbursement details will follow separately. Best regards, Conference Organizing Committee" },
+  ],
+};
+
+// State
+let isRunning = false;
+let stopRequested = false;
+let logCount = 0;
+let sentCount = 0, caughtCount = 0, missedCount = 0;
+let selectedCategories = ['phishing', 'advance_fee', 'financial_scam', 'legitimate'];
+
+function toggleCat(el) {
+  const cat = el.dataset.cat;
+  el.classList.toggle('selected');
+  if (el.classList.contains('selected')) {
+    if (!selectedCategories.includes(cat)) selectedCategories.push(cat);
+  } else {
+    selectedCategories = selectedCategories.filter(c => c !== cat);
+  }
+}
+
+function updateSliders() {
+  const total = parseInt(document.getElementById('totalSlider').value);
+  const spamPct = parseInt(document.getElementById('spamSlider').value);
+  const delay = parseInt(document.getElementById('delaySlider').value);
+  const spamCount = Math.round(total * spamPct / 100);
+  const cleanCount = total - spamCount;
+
+  document.getElementById('totalVal').textContent = total;
+  document.getElementById('spamVal').textContent = spamPct + '%';
+  document.getElementById('delayVal').textContent = delay + 'ms';
+
+  document.getElementById('mixSpam').style.width = spamPct + '%';
+  document.getElementById('mixClean').style.width = (100 - spamPct) + '%';
+  document.getElementById('mixSpamLabel').textContent = spamCount + ' SPAM';
+  document.getElementById('mixCleanLabel').textContent = cleanCount + ' LEGIT';
+}
+updateSliders();
+
+function applyPreset(total, spam, delay, cats) {
+  document.getElementById('totalSlider').value = total;
+  document.getElementById('spamSlider').value = spam;
+  document.getElementById('delaySlider').value = delay;
+
+  // Reset categories
+  selectedCategories = cats;
+  document.querySelectorAll('.cat-card').forEach(el => {
+    el.classList.toggle('selected', cats.includes(el.dataset.cat));
+  });
+
+  updateSliders();
+}
+
+function pickRandom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function generateEmail(isSpam) {
+  let cat, template;
+  const spamCats = selectedCategories.filter(c => c !== 'legitimate');
+  const legitCats = ['legitimate'];
+
+  if (isSpam && spamCats.length > 0) {
+    cat = pickRandom(spamCats);
+  } else {
+    cat = 'legitimate';
+  }
+
+  const templates = emailTemplates[cat] || emailTemplates.legitimate;
+  template = pickRandom(templates);
+
+  return { ...template, attack_type: cat };
+}
+
+async function launchAttack() {
+  if (selectedCategories.length === 0) {
+    alert('Please select at least one attack category.');
+    return;
+  }
+
+  const total = parseInt(document.getElementById('totalSlider').value);
+  const spamPct = parseInt(document.getElementById('spamSlider').value);
+  const delay = parseInt(document.getElementById('delaySlider').value);
+  const spamCount = Math.round(total * spamPct / 100);
+
+  isRunning = true;
+  stopRequested = false;
+  sentCount = 0; caughtCount = 0; missedCount = 0;
+
+  document.getElementById('launchBtn').disabled = true;
+  document.getElementById('stopBtn').classList.add('visible');
+  document.getElementById('progressSection').classList.add('visible');
+  document.getElementById('statusDot').className = 'status-dot running';
+  document.getElementById('statusText').textContent = 'TRANSMITTING';
+
+  addLog('system', null, `🚀 Attack launched: ${total} emails, ${spamPct}% spam, ${delay}ms delay`);
+
+  // Build email queue: spam + legit mixed randomly
+  const queue = [];
+  for (let i = 0; i < spamCount; i++) queue.push(true);
+  for (let i = 0; i < (total - spamCount); i++) queue.push(false);
+  // Shuffle
+  for (let i = queue.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [queue[i], queue[j]] = [queue[j], queue[i]];
+  }
+
+  for (let i = 0; i < queue.length; i++) {
+    if (stopRequested) break;
+
+    const isSpam = queue[i];
+    const emailData = generateEmail(isSpam);
+
+    try {
+      const res = await fetch('/api/send_email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(emailData)
+      });
+      const data = await res.json();
+      const analysis = data.analysis;
+
+      sentCount++;
+      if (analysis.is_spam) caughtCount++;
+      else missedCount++;
+
+      document.getElementById('sentCount').textContent = sentCount;
+      document.getElementById('caughtCount').textContent = caughtCount;
+      document.getElementById('missedCount').textContent = missedCount;
+
+      const pct = Math.round((i + 1) / queue.length * 100);
+      document.getElementById('progressFill').style.width = pct + '%';
+      document.getElementById('progressPct').textContent = pct + '%';
+      document.getElementById('progressLabel').textContent = `Sending ${i + 1} of ${queue.length}...`;
+
+      addLog(analysis.is_spam ? 'spam' : 'clean', {
+        sender: emailData.sender,
+        subject: emailData.subject,
+        score: analysis.spam_score,
+        verdict: analysis.is_spam ? 'BLOCKED' : 'PASSED',
+      });
+    } catch (err) {
+      addLog('system', null, `❌ Error sending email: ${err.message}`);
+    }
+
+    await sleep(delay);
+  }
+
+  // Done
+  isRunning = false;
+  document.getElementById('launchBtn').disabled = false;
+  document.getElementById('stopBtn').classList.remove('visible');
+  document.getElementById('statusDot').className = 'status-dot ready';
+  document.getElementById('statusText').textContent = 'READY';
+  document.getElementById('progressLabel').textContent = stopRequested ? 'Stopped.' : `Complete! ${sentCount} emails sent.`;
+
+  addLog('system', null, `✅ Done. Sent: ${sentCount} | Blocked: ${caughtCount} | Passed: ${missedCount}`);
+}
+
+function stopAttack() {
+  stopRequested = true;
+  addLog('system', null, '⏹ Stop requested...');
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function addLog(type, data, message) {
+  const container = document.getElementById('logEntries');
+  const now = new Date().toLocaleTimeString('en', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  logCount++;
+  document.getElementById('logCount').textContent = logCount + ' events';
+
+  let html = '';
+  if (type === 'system') {
+    html = `<div class="log-entry system"><span class="log-time">${now}</span>${message}</div>`;
+  } else {
+    const scoreClass = type === 'spam' ? 'spam' : 'clean';
+    const icon = type === 'spam' ? '🚫' : '✅';
+    html = `<div class="log-entry ${type}">
+      <span class="log-time">${now}</span>${icon} <span class="log-sender">${data.sender.substring(0, 28)}</span>
+      <span class="log-score ${scoreClass}">${data.verdict} ${Math.round(data.score * 100)}%</span>
+      <span class="log-subject">${data.subject.substring(0, 50)}${data.subject.length > 50 ? '...' : ''}</span>
+    </div>`;
+  }
+
+  container.insertAdjacentHTML('afterbegin', html);
+
+  // Keep max 200 entries
+  while (container.children.length > 200) container.lastChild.remove();
+}
+
+function clearLog() {
+  document.getElementById('logEntries').innerHTML = '';
+  logCount = 0;
+  document.getElementById('logCount').textContent = '0 events';
+}
+</script>
+</body>
+</html>
